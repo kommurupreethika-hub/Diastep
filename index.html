@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DiaStep – Smart Diabetic Foot Monitoring System</title>
+<meta name="claude:search" content="DiaStep is an educational prototype dashboard for diabetic foot monitoring with simulated readings. It has foot heatmaps, demo scenarios, alerts, history graphs and a smart anklet concept.">
+<style>
+:root{--bg:#f3f7fb;--card:#fff;--ink:#0d2147;--mut:#5b6b85;--line:#dde7f2;--blue:#2f80ed;--soft:#e6f1fd;--green:#14966b;--yellow:#c98a00;--red:#d64045}
+.dark{--bg:#0a1428;--card:#112041;--ink:#e8f0fc;--mut:#9db0ce;--line:#233763;--soft:#1a2e57}
+*{box-sizing:border-box;margin:0}body{font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+aside{position:fixed;inset:0 auto 0 0;width:220px;background:#0b1f45;color:#fff;padding:16px 10px;z-index:5;transition:.25s;overflow:auto}
+main{margin-left:220px;padding:20px;transition:.25s}.mini aside{width:64px}.mini main{margin-left:64px}.mini aside span{display:none}
+button,select,input{font:inherit;border:1px solid var(--line);border-radius:10px;padding:7px 12px;background:var(--card);color:var(--ink);cursor:pointer}
+aside button{display:flex;gap:12px;width:100%;background:none;border:0;color:#c8d8f5;text-align:left;margin:3px 0;white-space:nowrap}
+aside button.on{background:var(--blue);color:#fff}
+.brand{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:700;margin:0 6px 18px}
+.bar,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.bar{justify-content:space-between;margin-bottom:14px}
+.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:700;padding:9px 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 18px #0b1f450d;min-width:0}
+.val{font-size:26px;font-weight:700}small,.mut{color:var(--mut)}h1{font-size:22px}h2{font-size:16px;margin-bottom:8px}
+.tag{border-radius:20px;padding:4px 12px;background:var(--soft);font-size:13px}
+.s0{border-left:6px solid var(--green)}.s1{border-left:6px solid var(--yellow)}.s2{border-left:6px solid var(--red)}
+.page{display:none}.page.on{display:block;animation:in .3s}@keyframes in{from{opacity:0}}
+.feet{display:flex;gap:10px;justify-content:center}.feet figure{flex:1;max-width:210px;text-align:center}svg{width:100%;height:auto;display:block}
+.zone{cursor:pointer;stroke:#fff;stroke-width:2;transition:fill .6s}.zone:hover,.zone:focus{opacity:.75}.zone.sel{stroke:var(--ink);stroke-width:4}
+.alert{padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;border-radius:10px;background:var(--soft)}
+.wrap{overflow:auto;max-height:340px}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+.flow{display:flex;flex-wrap:wrap;gap:8px}.flow div{flex:1;min-width:110px;text-align:center;padding:14px 6px;border-radius:12px;border:2px solid var(--line);animation:p 5s infinite}
+@keyframes p{0%,18%{border-color:var(--blue);background:var(--soft)}30%,100%{border-color:var(--line)}}
+#toast{position:fixed;right:14px;bottom:14px;background:#0b1f45;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:9;max-width:90vw}
+footer{font-size:13px;color:var(--mut);margin-top:10px}#menu{display:none}
+@media(max-width:760px){aside{transform:translateX(-100%)}.open aside{transform:none}main,.mini main{margin:0;padding:12px}#menu{display:block}#fold{display:none}}
+@media(prefers-reduced-motion){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<aside id="side"><div class="brand"><svg viewBox="0 0 32 32" style="width:32px;flex:none"><rect width="32" height="32" rx="9" fill="#2f80ed"/><path d="M4 17h7l3-8 4 15 3-7h7" fill="none" stroke="#fff" stroke-width="2.5"/></svg><span>DiaStep</span></div><nav id="nav"></nav></aside>
+<main>
+<div class="bar"><div class="row"><button id="menu" aria-label="Open menu">☰</button><button id="fold" aria-label="Collapse sidebar">⇆</button><div><h1>DiaStep</h1><small>Smart Diabetic Foot Monitoring System</small></div></div><div><b id="clock"></b></div></div>
+<div class="card bar"><div class="row"><span class="tag">⚪ Anklet: not connected</span><span class="tag" id="mode"></span></div>
+<div class="row"><button class="primary" id="start">▶ Start Demo</button><button id="pause">⏸ Pause</button><button id="reset">↺ Reset</button><select id="scen" aria-label="Demo scenario"><option value="0">Normal readings</option><option value="1">Unusual temperature change</option><option value="2">High-priority warning</option></select></div></div>
+
+<section class="page" id="dashboard"><div class="grid" id="cards"></div>
+<div class="grid two"><div class="card"><h2>Foot monitor (simulated temperature)</h2><div class="feet" id="dfeet"></div><small>Tap a zone for details.</small></div>
+<div><div class="card" style="margin-bottom:14px"><h2>Temperature trend (simulated)</h2><div id="trend"></div></div><div class="card"><h2>Recent alerts</h2><div id="recent"></div></div></div></div></section>
+
+<section class="page" id="foot"><div class="row" style="margin-bottom:12px"><select id="layer" aria-label="Measurement"><option value="t">Temperature heatmap</option><option value="p">Pressure map (proposed sensor)</option></select><select id="view" aria-label="Foot view"><option value="LR">Both feet</option><option value="L">Left foot</option><option value="R">Right foot</option></select></div>
+<div class="grid two"><div class="card"><div class="feet" id="ffeet"></div><p class="mut" id="legend"></p><small>Schematic top view. The ankle zone is drawn below the heel.</small></div><div class="card" id="detail"></div></div></section>
+
+<section class="page" id="alerts"><div class="card" style="margin-bottom:14px"><h2>Active alerts</h2><div id="active"></div></div><div class="card"><h2>Notification history</h2><div id="past"></div></div></section>
+
+<section class="page" id="history"><div class="row" style="margin-bottom:12px"><input type="date" id="date" aria-label="Date"><select id="range"><option value="d">Daily</option><option value="w">Weekly (7 days to date)</option></select><button id="csv">⬇ Export CSV</button></div>
+<div class="grid two"><div class="card"><h2>Temperature (simulated)</h2><div id="ht"></div></div><div class="card"><h2>Pressure (simulated, proposed sensor)</h2><div id="hp"></div></div></div><div class="card wrap"><table id="table"></table></div></section>
+
+<section class="page" id="device"><div class="grid two"><div class="card"><h2>Proposed smart anklet (concept)</h2>
+<svg viewBox="0 0 420 300" role="img" aria-label="Anklet with labelled components" style="font:13px system-ui;fill:currentColor">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5aa2ff"/><stop offset="1" stop-color="#0b1f45"/></linearGradient></defs>
+<ellipse cx="210" cy="265" rx="135" ry="16" opacity=".12"/>
+<path d="M75 120v50c0 75 270 75 270 0v-50c0 75-270 75-270 0z" fill="url(#g)"/><ellipse cx="210" cy="120" rx="135" ry="56" fill="none" stroke="#2f80ed" stroke-width="14"/>
+<rect x="160" y="170" width="100" height="62" rx="12" fill="#eef5ff" stroke="#2f80ed" stroke-width="3"/><rect x="178" y="184" width="34" height="30" rx="3" fill="#14966b"/><rect x="222" y="184" width="24" height="30" rx="4" fill="#c98a00"/><circle cx="105" cy="182" r="10" fill="#d64045"/>
+<path d="M195 184L85 40M234 214L350 265M105 182L45 250M250 175L360 60M165 228L130 280M320 150L390 190" stroke="#8aa3c7" fill="none"/>
+<text x="55" y="34">ESP32</text><text x="325" y="282">Battery</text><text x="4" y="266">Temperature sensor</text><text x="295" y="52">Bluetooth (BLE)</text><text x="95" y="295">Movement sensor</text><text x="300" y="206">Adjustable strap</text></svg></div>
+<div class="card"><h2>How it works</h2><p>Temperature sensors touch the skin. The ESP32 reads them and uses the movement sensor to tell rest from activity. A rechargeable battery powers the band, and Bluetooth Low Energy is intended to send readings to this dashboard. A proposed foot extension would add sole temperature and pressure sensing.</p><br><p>The dashboard compares matching zones on the left and right feet. A difference of 1.5 °C raises a demo caution; 2.2 °C (about 4 °F) raises a high-priority warning. The 2.2 °C figure is used in diabetic foot research, usually when it persists over two days; this demo flags it immediately. Comparing feet would need sensors on both.</p></div></div>
+<div class="card"><h2>Data workflow</h2><div class="flow"><div>🌡️<br>Sensor</div><div style="animation-delay:1s">🔲<br>ESP32</div><div style="animation-delay:2s">📶<br>Wireless</div><div style="animation-delay:3s">💻<br>Dashboard</div><div style="animation-delay:4s">🔔<br>Alert</div></div></div></section>
+
+<section class="page" id="settings"><div class="card"><h2>Preferences</h2><p><label>Temperature unit <select id="unit"><option>C</option><option>F</option></select></label></p><br>
+<p><label><input type="checkbox" id="pop"> Pop-up notifications</label></p><p><label><input type="checkbox" id="caution"> Notify for caution alerts too</label></p><p><label><input type="checkbox" id="sound"> Alert sound</label></p><p><label><input type="checkbox" id="dark"> Dark mode</label></p><br><button id="clear">Clear demo history</button></div></section>
+
+<footer>⚠️ Educational prototype, not a medical diagnostic device. All readings are simulated. A normal status does not mean a foot is healthy: check feet daily and see a doctor promptly for wounds, swelling, redness, warmth or colour change.</footer>
+</main><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),Z=['Toes','Forefoot','Midfoot','Heel','Ankle'],BT=[29.6,30.4,30.1,30.8,32.4],BP=[60,180,50,210,0],NAMES=['Normal','Caution','High priority'];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('diastep_'+k))??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('diastep_'+k,JSON.stringify(v))}catch(e){}};
+let S=load('set',{unit:'C',pop:true,caution:true,sound:false,dark:false}),H=load('hist',null),A=load('alerts',[]),scen=0,run=false,sel=['L',1],last={},now,tick=0;
+const n=a=>+(Math.random()*2*a-a).toFixed(2),mean=a=>a.reduce((x,y)=>x+y,0)/a.length,max=a=>Math.max(...a);
+function make(s){const r={L:{t:BT.map(v=>v+n(.1)),p:BP.map(v=>v&&Math.round(v+n(8)))},R:{t:BT.map(v=>v+n(.1)),p:BP.map(v=>v&&Math.round(v+n(8)))}};
+if(s==1)r.L.t[1]+=1.8;if(s==2){r.L.t[3]+=3;r.L.t[1]+=1.7;r.L.p[3]+=90}return r}
+const diff=i=>Math.abs(now.L.t[i]-now.R.t[i]),level=i=>diff(i)>=2.2?2:diff(i)>=1.5?1:0,overall=()=>max(Z.map((_,i)=>level(i)));
+const T=c=>(S.unit=='F'?c*1.8+32:c).toFixed(1)+' °'+S.unit,D=c=>(S.unit=='F'?c*1.8:c).toFixed(1)+' °'+S.unit;
+const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const rec=(time,r,s)=>({time,s,l:+mean(r.L.t.slice(0,4)).toFixed(2),r:+mean(r.R.t.slice(0,4)).toFixed(2),a:+mean([r.L.t[4],r.R.t[4]]).toFixed(2),pl:max(r.L.p),pr:max(r.R.p)});
+if(!H){H=[];for(let i=55;i>=0;i--)H.push(rec(Date.now()-i*108e5,make(0),0));save('hist',H)}
+now=make(0);
+
+function foot(side,layer){const i=k=>{const v=now[side].t[k],p=now[side].p[k];if(layer=='p')return k==4?'#9aa8bd':`hsl(${260-Math.min(p/320,1)*80},65%,${75-Math.min(p/320,1)*40}%)`;return level(k)&&v>now[side=='L'?'R':'L'].t[k]?['','#e8a900','#d64045'][level(k)]:v>31.8?'#3aa98a':v>30.5?'#4bb89a':'#7cc9b4'};
+const z=(k,d)=>`<path class="zone ${sel[0]==side&&sel[1]==k?'sel':''}" tabindex="0" role="button" data-z="${side},${k}" fill="${i(k)}" d="${d}"><title>${side=='L'?'Left':'Right'} ${Z[k]}</title></path>`;
+const c=(x,y,r)=>`M${x-r} ${y}a${r} ${r*1.25} 0 1 0 ${2*r} 0a${r} ${r*1.25} 0 1 0 ${-2*r} 0`;
+return `<figure><svg viewBox="0 0 200 420"><g ${side=='R'?'transform="translate(200 0) scale(-1 1)"':''}>${z(0,c(58,55,9)+c(79,47,10)+c(101,42,11)+c(124,40,12)+c(154,46,21))}${z(1,'M45 90C75 65 140 70 176 90C188 120 178 155 168 175Q105 160 52 180C35 150 30 115 45 90Z')}${z(2,'M52 184Q105 164 167 179C152 215 147 235 150 265Q105 250 60 268C68 230 62 205 52 184Z')}${z(3,'M60 272Q105 254 150 269C165 320 150 362 108 364C65 364 45 320 60 272Z')}${z(4,'M55 378Q105 362 155 378L150 408Q105 394 60 408Z')}</g></svg><figcaption>${side=='L'?'Left':'Right'} foot</figcaption></figure>`}
+
+function chart(el,labels,series){const e=$(el);if(!labels.length){e.innerHTML='<p class="mut">No readings for this date. Start the demo or pick another date.</p>';return}
+const all=series.flatMap(s=>s.v),lo=Math.min(...all),hi=max(all),pad=(hi-lo)*.15||1,N=labels.length,x=i=>N>1?45+i*540/(N-1):315,y=v=>180-(v-lo+pad)/(hi-lo+2*pad)*165;
+e.innerHTML=`<svg viewBox="0 0 600 205" style="touch-action:pan-y">${[lo,(lo+hi)/2,hi].map(v=>`<line x1="45" x2="590" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="0" y="${y(v)+4}" font-size="12" fill="var(--mut)">${v.toFixed(1)}</text>`).join('')}${series.map(s=>`<polyline fill="none" stroke="${s.c}" stroke-width="3" points="${s.v.map((v,i)=>x(i)+','+y(v))}"/>${s.v.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.c}"/>`).join('')}`).join('')}<text x="45" y="202" font-size="12" fill="var(--mut)">${labels[0]}</text><text x="590" y="202" text-anchor="end" font-size="12" fill="var(--mut)">${labels[N-1]}</text></svg><small>${series.map(s=>`<b style="color:${s.c}">● ${s.n}</b>`).join(' ')} </small><br><small class="tip">Hover or tap the graph for values.</small>`;
+e.querySelector('svg').onpointermove=e.querySelector('svg').onpointerdown=ev=>{const b=ev.currentTarget.getBoundingClientRect(),i=Math.max(0,Math.min(N-1,Math.round(((ev.clientX-b.left)/b.width*600-45)/540*(N-1))));e.querySelector('.tip').textContent=labels[i]+': '+series.map(s=>s.n+' '+s.v[i].toFixed(1)).join(', ')}}
+
+const conv=c=>S.unit=='F'?c*1.8+32:c,fmt=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function live(){const o=overall(),card=(t,v,s,c='')=>`<div class="card ${c}"><small>${t}</small><div class="val">${v}</div><small>${s}</small></div>`;
+$('#cards').innerHTML=card('Overall status',NAMES[o],'Simulated','s'+o)+['L','R'].map(s=>card((s=='L'?'Left':'Right')+' foot temperature',T(mean(now[s].t.slice(0,4))),'Ankle '+T(now[s].t[4]))).join('')+card('Peak pressure, L / R',max(now.L.p)+' / '+max(now.R.p)+' kPa','Simulated, proposed sensor');
+$('#dfeet').innerHTML=foot('L','t')+foot('R','t');const l=$('#layer').value;$('#ffeet').innerHTML=[...$('#view').value].map(s=>foot(s,l)).join('');
+$('#legend').textContent=l=='t'?'Temperature: teal = within demo range, yellow = caution, red = high priority (warmer side of a left–right difference).':'Pressure: darker = higher. This is pressure, not temperature, and does not set the warning colour. No ankle pressure sensor.';
+const [s,k]=sel;$('#detail').innerHTML=`<h2>${s=='L'?'Left':'Right'} ${Z[k].toLowerCase()}</h2><p>Temperature</p><div class="val">${T(now[s].t[k])}</div><p>Left–right difference: ${D(diff(k))}</p><p>Temperature status: <b>${NAMES[level(k)]}</b></p><br><p>Pressure (separate, proposed)</p><div class="val">${k==4?'No sensor':now[s].p[k]+' kPa'}</div><small>Simulated readings</small>`;
+$('#mode').textContent=run?'🟢 Simulated mode: running':'Simulated mode: paused';
+const tail=H.slice(-20);chart('#trend',tail.map(h=>fmt(h.time)),[{n:'Left °'+S.unit,c:'#2f80ed',v:tail.map(h=>conv(h.l))},{n:'Right °'+S.unit,c:'#14966b',v:tail.map(h=>conv(h.r))}])}
+
+function alerts(){const item=a=>`<div class="alert s${a.lv}"><div><b>${NAMES[a.lv]}: ${a.region}</b><br>${a.why}<br><small>${fmt(a.time)}, simulated${a.ack?', acknowledged':''}</small></div>${a.ack?'':`<button data-ack="${a.id}">Acknowledge</button>`}</div>`,list=(x,m)=>x.map(item).join('')||`<p class="mut">${m}</p>`,open=A.filter(a=>!a.ack);
+$('#recent').innerHTML=list(open.slice(0,3),'No unacknowledged alerts.');$('#active').innerHTML=list(open,'No unacknowledged alerts.');$('#past').innerHTML=list(A,'Alerts from the demo will appear here.')}
+
+function history(){const d=$('#date').value,w=$('#range').value=='w',end=new Date(d+'T23:59:59').getTime(),start=new Date(d+'T00:00:00');if(w)start.setDate(start.getDate()-6);
+const rows=H.filter(h=>h.time>=start.getTime()&&h.time<=end);let pts=rows.map(h=>({...h,lab:fmt(h.time)}));
+if(w){const g={};rows.forEach(h=>(g[day(h.time)]??=[]).push(h));pts=Object.entries(g).map(([lab,a])=>({lab,l:mean(a.map(h=>h.l)),r:mean(a.map(h=>h.r)),pl:mean(a.map(h=>h.pl)),pr:mean(a.map(h=>h.pr))}))}
+const lab=pts.map(p=>p.lab),ser=(a,b,f)=>[{n:'Left',c:'#2f80ed',v:pts.map(p=>f(p[a]))},{n:'Right',c:'#14966b',v:pts.map(p=>f(p[b]))}];
+chart('#ht',lab,ser('l','r',conv));chart('#hp',lab,ser('pl','pr',v=>v));
+$('#table').innerHTML='<tr><th>Time<th>Left foot<th>Right foot<th>Ankle<th>Pressure L/R (kPa)<th>Scenario (simulated)</tr>'+rows.slice().reverse().map(h=>`<tr><td>${fmt(h.time)}<td>${T(h.l)}<td>${T(h.r)}<td>${T(h.a)}<td>${h.pl} / ${h.pr}<td>${NAMES[h.s]}</tr>`).join('');return rows}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3500)}
+function beep(){try{const c=new AudioContext,o=c.createOscillator();o.connect(c.destination);o.start();o.stop(c.currentTime+.2)}catch(e){}}
+function check(){Z.forEach((z,i)=>{const lv=level(i);if(lv>(last[i]||0)){const s=now.L.t[i]>now.R.t[i]?'Left':'Right',a={id:Date.now()+i,time:Date.now(),lv,region:s+' '+z.toLowerCase(),why:'Warmer than the other foot by '+D(diff(i)),ack:false};A.unshift(a);A=A.slice(0,100);if(S.pop&&(lv==2||S.caution)){toast('Simulated alert: '+a.region);if(S.sound)beep()}}last[i]=lv});save('alerts',A)}
+function step(){now=make(scen);H.push(rec(Date.now(),now,scen));H=H.slice(-400);save('hist',H);check();render()}
+function render(){live();alerts();history()}
+/* Future ESP32 hook (Web Bluetooth or Wi-Fi): parse packets into
+   {L:{t:[5 °C],p:[5 kPa]},R:{...}} and pass them here. Before real use, store and label
+   device data separately from simulated data and handle missing sensors. Not called in this build. */
+function ingestDeviceReading(reading){throw new Error('Device integration not implemented')}
+
+const pages=[['dashboard','▦','Dashboard'],['foot','👣','Foot Monitoring'],['alerts','🔔','Alerts'],['history','📈','Health History'],['device','⌚','Smart Anklet'],['settings','⚙️','Settings']];
+$('#nav').innerHTML=pages.map(p=>`<button data-p="${p[0]}" title="${p[2]}">${p[1]} <span>${p[2]}</span></button>`).join('');
+function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==p));document.querySelectorAll('[data-p]').forEach(e=>e.classList.toggle('on',e.dataset.p==p));document.body.classList.remove('open')}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-p]'),z=e.target.closest('[data-z]'),a=e.target.dataset.ack;if(p)go(p.dataset.p);if(z){const [s,k]=z.dataset.z.split(',');sel=[s,+k];if($('#dashboard').classList.contains('on'))go('foot');live()}if(a){A.find(x=>x.id==a).ack=true;save('alerts',A);alerts()}});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset.z)e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+$('#menu').onclick=()=>document.body.classList.toggle('open');$('#fold').onclick=()=>matchMedia('(max-width:760px)').matches?document.body.classList.remove('open'):document.body.classList.toggle('mini');
+$('#start').onclick=()=>{if(run)return;run=true;step();tick=setInterval(step,2500)};
+const stop=()=>{run=false;clearInterval(tick)};
+$('#pause').onclick=()=>{stop();live()};
+$('#reset').onclick=()=>{stop();scen=0;$('#scen').value=0;last={};sel=['L',1];now=make(0);render()};
+$('#scen').onchange=e=>{scen=+e.target.value;last={};step()};
+$('#layer').onchange=$('#view').onchange=live;$('#date').onchange=$('#range').onchange=history;
+$('#csv').onclick=async()=>{const rows=history();if(!rows.length)return toast('No readings to export for this date.');const csv='data_type,time,left_C,right_C,ankle_C,left_kPa,right_kPa,scenario\n'+rows.map(h=>['SIMULATED',new Date(h.time).toISOString(),h.l,h.r,h.a,h.pl,h.pr,NAMES[h.s]]).join('\n');
+if(window.claude){const d=await claude.use('downloads');if(!d)return toast('CSV export is not available in this view. Use the saved HTML file.');try{await d.save({filename:'diastep_simulated.csv',data:csv})}catch(e){toast('CSV was not saved.')}return}
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='diastep_simulated.csv';a.click()};
+['unit','pop','caution','sound','dark'].forEach(k=>{const e=$('#'+k),prop=k=='unit'?'value':'checked';e[prop]=S[k];e.onchange=()=>{S[k]=e[prop];save('set',S);document.body.classList.toggle('dark',S.dark);render()}});
+$('#clear').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete all history';return}delete b.dataset.sure;b.textContent='Clear demo history';stop();H=[];A=[];last={};save('hist',H);save('alerts',A);render();toast('Demo history cleared.')};
+const clock=()=>$('#clock').textContent=new Date().toLocaleString([],{dateStyle:'medium',timeStyle:'medium'});setInterval(clock,1000);clock();
+document.body.classList.toggle('dark',S.dark);$('#date').value=day(Date.now());go('dashboard');render();
+</script></body></html>
